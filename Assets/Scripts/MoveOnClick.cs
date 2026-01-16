@@ -1,10 +1,16 @@
+
 using UnityEngine;
 using System.Collections;
 
 public class MoveOnClick : MonoBehaviour
 {
-    public float rotationAngle = 70f;   // base rotation
-    public float duration = 0.02f;      // total time for rotate there and back (very fast!)
+    public float rotationAngle = 70f;
+    public float duration = 0.02f;
+    private bool canTakeDamage = true;
+     public float damageCooldown = 0.3f;
+
+
+    public HealthBarController healthBar; // assign the hand's health bar in Inspector
 
     private Quaternion originalRotation;
 
@@ -12,13 +18,10 @@ public class MoveOnClick : MonoBehaviour
     {
         originalRotation = transform.rotation;
 
-        // Determine rotation direction based on GameObject name
         if (gameObject.name == "LeftHand")
             rotationAngle = -Mathf.Abs(rotationAngle);
         else if (gameObject.name == "RightHand")
             rotationAngle = Mathf.Abs(rotationAngle);
-        else
-            Debug.LogWarning("GameObject name should be LeftHand or RightHand");
     }
 
     public void RotateAndReturn()
@@ -33,7 +36,7 @@ public class MoveOnClick : MonoBehaviour
         float halfDuration = duration / 2f;
         float elapsed = 0f;
 
-        // Rotate to target with smooth easing
+        // Rotate forward
         while (elapsed < halfDuration)
         {
             float t = Mathf.SmoothStep(0f, 1f, elapsed / halfDuration);
@@ -41,9 +44,10 @@ public class MoveOnClick : MonoBehaviour
             elapsed += Time.deltaTime;
             yield return null;
         }
+
         transform.rotation = targetRotation;
 
-        // Rotate back with smooth easing
+        // Rotate back
         elapsed = 0f;
         while (elapsed < halfDuration)
         {
@@ -52,6 +56,55 @@ public class MoveOnClick : MonoBehaviour
             elapsed += Time.deltaTime;
             yield return null;
         }
-        transform.rotation = originalRotation; // exact original rotation
+
+        transform.rotation = originalRotation;
     }
+
+    // Collision detection
+    // private void OnTriggerEnter2D(Collider2D other)
+    // {
+    //     // Check if other object is a hand
+    //     MoveOnClick otherHand = other.GetComponent<MoveOnClick>();
+    //     if (otherHand != null)
+    //     {
+    //         // Determine which hand is lower
+    //         if (transform.position.y < other.transform.position.y)
+    //         {
+    //             // This hand is lower → take damage
+    //             if (healthBar != null)
+    //                 healthBar.TakeDamage();
+    //         }
+    //     }
+    // }
+
+    private void OnTriggerEnter2D(Collider2D other)
+{
+    MoveOnClick otherHand = other.GetComponent<MoveOnClick>();
+    if (otherHand == null) return;
+
+    // If this hand is LOWER, it takes damage
+    if (transform.position.y < other.transform.position.y)
+    {
+        TryTakeDamage();
+    }
+}
+
+
+void TryTakeDamage()
+{
+    if (!canTakeDamage) return;
+
+    canTakeDamage = false;
+
+    if (healthBar != null)
+        healthBar.TakeDamage();
+
+    Invoke(nameof(ResetDamage), damageCooldown);
+}
+
+void ResetDamage()
+{
+    canTakeDamage = true;
+}
+
 }
